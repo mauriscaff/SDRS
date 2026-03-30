@@ -1,0 +1,18 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sdrs-manager-backend
+    ports:
+      - "8000:8000"
+    environment:
+      VCENTER_HOST: ${VCENTER_HOST:-}
+      VCENTER_PORT: ${VCENTER_PORT:-443}
+      VCENTER_USER: ${VCENTER_USER:-}
+      VCENTER_PASS: ${VCENTER_PASS:-}
+      VCENTER_VERIFY_SSL: ${VCENTER_VERIFY_SSL:-false}
+      VCENTER_SESSION_TTL_SECONDS: ${VCENTER_SESSION_TTL_SECONDS:-1800}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-60}
+      ALLOW_RECOMMENDATION_MUTATIONS: ${ALLOW_RECOMMENDATION_MUTATIONS:-false}
+    restart: unless-stopped

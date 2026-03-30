@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sdrs-manager"
+version = "0.1.0"
+description = "SDRS Manager backend with FastAPI and pyVmomi"
+readme = "AGENTS.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "fastapi>=0.116.1,<0.117.0",
+  "uvicorn[standard]>=0.35.0,<0.36.0",
+  "pyvmomi>=9.0.0.0,<10.0.0",
+  "httpx>=0.28.1,<0.29.0",
+  "cachetools>=6.2.0,<7.0.0",
+  "pydantic-settings>=2.10.1,<3.0.0"
+]
+
+[tool.setuptools]
+packages = ["backend"]

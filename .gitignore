@@ -1,0 +1,14 @@
+.codex/
+.venv/
+.vendor/
+__pycache__/
+*.pyc
+.env
+artifacts_*.log
+artifacts_*.pid
+
+# Local helper scripts generated during troubleshooting
+start.ps1
+run-local.ps1
+start-8010.bat
+stop-8010.bat

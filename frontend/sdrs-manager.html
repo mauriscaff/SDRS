@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDRS Manager</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#00194a",
+            "on-primary": "#ffffff",
+            surface: "#faf8ff",
+            "surface-variant": "#f2eff8",
+            "surface-tint": "#355fbd",
+            outline: "#d3d0dd",
+            error: "#b3261e",
+            success: "#1e7f47",
+            warning: "#9c6a00"
+          },
+          boxShadow: {
+            soft: "0 6px 18px rgba(0, 25, 74, 0.08)"
+          }
+        }
+      }
+    };
+  </script>
+
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
+  />
+
+  <style>
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #f6f4fb 0%, #efedf6 100%);
+      color: #10203d;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    }
+
+    @keyframes shimmer {
+      100% {
+        transform: translateX(100%);
+      }
+    }
+
+    .skeleton {
+      position: relative;
+      overflow: hidden;
+      background: #e6e2ee;
+      border-radius: 0.5rem;
+    }
+
+    .skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      animation: shimmer 1.3s infinite;
+    }
+
+    .view {
+      display: block;
+    }
+
+    .view.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <aside class="fixed inset-y-0 left-0 w-64 bg-primary text-on-primary shadow-soft z-30">
+    <div class="h-16 px-6 flex items-center border-b border-white/10">
+      <div>
+        <p class="text-[11px] uppercase tracking-[0.16em] text-blue-200">vCenter 8.0.3</p>
+        <h1 class="text-lg font-semibold">SDRS Manager</h1>
+      </div>
+    </div>
+
+    <nav class="p-3 space-y-1 text-sm">
+      <a id="nav-dashboard" href="#dashboard" class="nav-link flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-white/10">
+        <span class="material-symbols-outlined text-base">dashboard</span>
+        Dashboard
+      </a>
+      <a id="nav-clusters" href="#clusters" class="nav-link flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-white/10">
+        <span class="material-symbols-outlined text-base">database</span>
+        Clusters
+      </a>
+      <a id="nav-recomendacoes" href="#recomendacoes" class="nav-link flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-white/10">
+        <span class="material-symbols-outlined text-base">tips_and_updates</span>
+        Recomendacoes
+      </a>
+    </nav>
+  </aside>
+
+  <header class="fixed left-64 right-0 top-0 h-16 bg-surface border-b border-outline z-20">
+    <div class="h-full px-6 flex items-center justify-between">
+      <div>
+        <p class="text-xs uppercase tracking-wide text-slate-500">Storage DRS</p>
+        <h2 id="topbar-title" class="text-lg font-semibold text-primary">Dashboard</h2>
+      </div>
+
+      <button id="refresh-all-btn" class="inline-flex items-center gap-2 rounded-lg bg-surface-tint px-4 py-2 text-sm font-medium text-white hover:opacity-95">
+        <span class="material-symbols-outlined text-base">refresh</span>
+        Atualizar Dados
+      </button>
+    </div>
+  </header>
+
+  <main class="ml-64 mt-16 p-6">
+    <div id="api-error-banner" class="hidden mb-4 rounded-xl border border-error/30 bg-red-50 px-4 py-3 text-sm text-error"></div>
+    <section id="view-dashboard" class="view space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <article class="relative overflow-hidden rounded-2xl border border-outline bg-surface border-l-4 border-l-surface-tint shadow-soft p-5">
+          <span class="material-symbols-outlined absolute -right-1 -top-1 text-6xl text-primary/10">hub</span>
+          <p class="text-xs uppercase tracking-wide text-slate-500">Status API</p>
+          <p id="kpi-status" class="mt-2 text-3xl font-semibold text-primary">--</p>
+        </article>
+
+        <article class="relative overflow-hidden rounded-2xl border border-outline bg-surface border-l-4 border-l-surface-tint shadow-soft p-5">
+          <span class="material-symbols-outlined absolute -right-1 -top-1 text-6xl text-primary/10">cloud_done</span>
+          <p class="text-xs uppercase tracking-wide text-slate-500">vCenter</p>
+          <p id="kpi-vcenter" class="mt-2 text-3xl font-semibold text-primary">--</p>
+        </article>
+
+        <article class="relative overflow-hidden rounded-2xl border border-outline bg-surface border-l-4 border-l-surface-tint shadow-soft p-5">
+          <span class="material-symbols-outlined absolute -right-1 -top-1 text-6xl text-primary/10">pending_actions</span>
+          <p class="text-xs uppercase tracking-wide text-slate-500">Pendentes</p>
+          <p id="kpi-pending" class="mt-2 text-3xl font-semibold text-primary">--</p>
+        </article>
+
+        <article class="relative overflow-hidden rounded-2xl border border-outline bg-surface border-l-4 border-l-surface-tint shadow-soft p-5">
+          <span class="material-symbols-outlined absolute -right-1 -top-1 text-6xl text-primary/10">schedule</span>
+          <p class="text-xs uppercase tracking-wide text-slate-500">Atualizado</p>
+          <p id="kpi-updated" class="mt-2 text-lg font-semibold text-primary">--</p>
+        </article>
+      </div>
+
+      <section class="rounded-2xl border border-outline bg-surface shadow-soft overflow-hidden">
+        <div class="px-5 py-4 border-b border-outline flex items-center justify-between">
+          <h3 class="font-semibold text-primary">Resumo de Recomendacoes</h3>
+          <a href="#recomendacoes" class="text-sm text-surface-tint hover:underline">Abrir view completa</a>
+        </div>
+        <div id="dashboard-rec-preview" class="p-5 text-sm text-slate-600">
+          Carregando resumo...
+        </div>
+      </section>
+    </section>
+
+    <section id="view-clusters" class="view hidden space-y-4">
+      <div class="rounded-2xl border border-outline bg-surface shadow-soft overflow-hidden">
+        <div class="px-5 py-4 border-b border-outline flex items-center justify-between">
+          <h3 class="font-semibold text-primary">Datastore Clusters</h3>
+          <p id="clusters-count" class="text-sm text-slate-500">-- clusters</p>
+        </div>
+
+        <div class="overflow-auto">
+          <table class="min-w-full text-sm">
+            <thead class="bg-surface-variant text-slate-700">
+              <tr>
+                <th class="px-4 py-3 text-left">Cluster</th>
+                <th class="px-4 py-3 text-left">Modo SDRS</th>
+                <th class="px-4 py-3 text-left">Datastores</th>
+                <th class="px-4 py-3 text-left">Capacidade (GB)</th>
+                <th class="px-4 py-3 text-left">Livre (GB)</th>
+                <th class="px-4 py-3 text-left">Uso Medio</th>
+                <th class="px-4 py-3 text-left">Pendentes</th>
+              </tr>
+            </thead>
+            <tbody id="clusters-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-recomendacoes" class="view hidden space-y-4">
+      <div class="rounded-2xl border border-outline bg-surface shadow-soft overflow-hidden">
+        <div class="px-5 py-4 border-b border-outline flex flex-wrap items-center gap-3 justify-between">
+          <div>
+            <h3 class="font-semibold text-primary">Recomendacoes Pendentes</h3>
+            <p class="text-xs text-slate-500">Fluxo Origem &rarr; Destino, motivo e prioridade</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="cluster-select" class="rounded-lg border border-outline bg-white px-3 py-2 text-sm"></select>
+            <button id="reload-recs-btn" class="rounded-lg border border-outline px-3 py-2 text-sm hover:bg-surface-variant">Atualizar</button>
+            <button id="approve-all-btn" class="rounded-lg bg-surface-tint px-3 py-2 text-sm text-white hover:opacity-95">Aprovar Todas</button>
+          </div>
+        </div>
+
+        <div class="p-4 space-y-2" id="recs-grid-shell">
+          <div class="grid grid-cols-12 gap-3 rounded-xl bg-surface-variant px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <div class="col-span-3">VM / Status</div>
+            <div class="col-span-3">Fluxo (Origem &rarr; Destino)</div>
+            <div class="col-span-2">Motivo</div>
+            <div class="col-span-2">Prioridade</div>
+            <div class="col-span-2 text-right">Acoes</div>
+          </div>
+
+          <div id="recs-grid-body" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="approve-all-modal" class="hidden fixed inset-0 z-50 bg-black/40 p-4">
+    <div class="mx-auto mt-20 max-w-md rounded-2xl bg-surface border border-outline shadow-soft p-6">
+      <h4 class="text-lg font-semibold text-primary">Confirmar Aprovar Todas</h4>
+      <p class="mt-2 text-sm text-slate-600">
+        Esta acao executa Storage vMotion para todas as recomendacoes pendentes carregadas nesta view.
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="modal-cancel" class="rounded-lg border border-outline px-4 py-2 text-sm hover:bg-surface-variant">Cancelar</button>
+        <button id="modal-confirm" class="rounded-lg bg-surface-tint px-4 py-2 text-sm text-white hover:opacity-95">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_CANDIDATES = (() => {
+      const runningInHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+      if (runningInHttp) {
+        return [
+          `${window.location.origin}/api/v1`,
+          "http://127.0.0.1:8010/api/v1",
+          "http://localhost:8000/api/v1"
+        ];
+      }
+      return ["http://127.0.0.1:8010/api/v1", "http://localhost:8000/api/v1"];
+    })();
+
+    let activeApiBase = API_BASE_CANDIDATES[0];
+
+    const state = {
+      currentView: "dashboard",
+      health: null,
+      healthFetchedAt: null,
+      clusters: [],
+      recommendations: [],
+      selectedClusterId: "",
+      loadingClusters: false,
+      loadingRecommendations: false
+    };
+
+    const topbarTitle = document.getElementById("topbar-title");
+    const kpiStatus = document.getElementById("kpi-status");
+    const kpiVcenter = document.getElementById("kpi-vcenter");
+    const kpiPending = document.getElementById("kpi-pending");
+    const kpiUpdated = document.getElementById("kpi-updated");
+    const dashboardRecPreview = document.getElementById("dashboard-rec-preview");
+
+    const clustersCount = document.getElementById("clusters-count");
+    const clustersTableBody = document.getElementById("clusters-table-body");
+
+    const clusterSelect = document.getElementById("cluster-select");
+    const recsGridBody = document.getElementById("recs-grid-body");
+    const approveAllBtn = document.getElementById("approve-all-btn");
+    const approveAllModal = document.getElementById("approve-all-modal");
+    const apiErrorBanner = document.getElementById("api-error-banner");
+
+    const views = {
+      dashboard: document.getElementById("view-dashboard"),
+      clusters: document.getElementById("view-clusters"),
+      recomendacoes: document.getElementById("view-recomendacoes")
+    };
+
+    function normalizeHash(hashValue) {
+      const value = (hashValue || "#dashboard").replace("#", "").toLowerCase();
+      if (["dashboard", "clusters", "recomendacoes"].includes(value)) {
+        return value;
+      }
+      return "dashboard";
+    }
+
+    function setActiveNav(viewName) {
+      ["dashboard", "clusters", "recomendacoes"].forEach((name) => {
+        const link = document.getElementById(`nav-${name}`);
+        if (!link) return;
+        if (name === viewName) {
+          link.classList.add("bg-white/15", "font-semibold");
+        } else {
+          link.classList.remove("bg-white/15", "font-semibold");
+        }
+      });
+    }
+
+    function switchView(viewName) {
+      state.currentView = viewName;
+      topbarTitle.textContent =
+        viewName === "dashboard" ? "Dashboard" : viewName === "clusters" ? "Clusters" : "Recomendacoes";
+
+      Object.entries(views).forEach(([name, section]) => {
+        if (name === viewName) {
+          section.classList.remove("hidden");
+        } else {
+          section.classList.add("hidden");
+        }
+      });
+
+      setActiveNav(viewName);
+
+      if (viewName === "clusters") {
+        loadClusters();
+      }
+
+      if (viewName === "recomendacoes") {
+        loadClusters().then(() => {
+          if (!state.selectedClusterId && state.clusters.length > 0) {
+            state.selectedClusterId = state.clusters[0].id;
+          }
+          syncClusterSelect();
+          loadRecommendations();
+        });
+      }
+    }
+
+    function onHashChange() {
+      const view = normalizeHash(window.location.hash);
+      switchView(view);
+    }
+
+    function formatNumber(value, suffix = "") {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return "--";
+      return `${Number(value).toLocaleString("pt-BR")}${suffix}`;
+    }
+
+    function badgeClass(priority) {
+      const value = (priority || "").toLowerCase();
+      if (value === "alta") return "bg-red-100 text-red-700";
+      if (value === "media") return "bg-amber-100 text-amber-700";
+      return "bg-emerald-100 text-emerald-700";
+    }
+
+    function showApiError(message) {
+      apiErrorBanner.textContent = message;
+      apiErrorBanner.classList.remove("hidden");
+    }
+
+    function hideApiError() {
+      apiErrorBanner.textContent = "";
+      apiErrorBanner.classList.add("hidden");
+    }
+
+    async function apiFetch(path, options = {}) {
+      const uniqueBases = [];
+      const seen = new Set();
+      [activeApiBase, ...API_BASE_CANDIDATES].forEach((base) => {
+        if (!seen.has(base)) {
+          seen.add(base);
+          uniqueBases.push(base);
+        }
+      });
+
+      let lastError = null;
+
+      for (const base of uniqueBases) {
+        try {
+          const response = await fetch(`${base}${path}`, {
+            method: options.method || "GET",
+            headers: {
+              "Content-Type": "application/json",
+              ...(options.headers || {})
+            },
+            body: options.body ? JSON.stringify(options.body) : undefined
+          });
+
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const message = payload.error || payload.detail || `HTTP ${response.status}`;
+            throw new Error(message);
+          }
+
+          activeApiBase = base;
+          hideApiError();
+          return payload;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+
+      showApiError(`Nao foi possivel conectar ao backend SDRS (${uniqueBases.join(" | ")}).`);
+      throw lastError || new Error("Falha ao conectar ao backend SDRS");
+    }
+
+    function renderHealthCards() {
+      if (!state.health) {
+        kpiStatus.textContent = "--";
+        kpiVcenter.textContent = "--";
+        kpiPending.textContent = "--";
+        kpiUpdated.textContent = "--";
+        return;
+      }
+
+      kpiStatus.textContent = String(state.health.status || "--").toUpperCase();
+      kpiVcenter.textContent = state.health.vcenter_connected ? "Conectado" : "Offline";
+      kpiPending.textContent = formatNumber(state.health.pending_count);
+      kpiUpdated.textContent = state.healthFetchedAt
+        ? new Date(state.healthFetchedAt).toLocaleTimeString("pt-BR")
+        : "--";
+    }
+
+    function renderClusterSkeleton(rows = 5) {
+      clustersTableBody.innerHTML = "";
+      for (let i = 0; i < rows; i += 1) {
+        const tr = document.createElement("tr");
+        tr.className = "border-b border-outline";
+        tr.innerHTML = `
+          <td class="px-4 py-3"><div class="skeleton h-4 w-40"></div></td>
+          <td class="px-4 py-3"><div class="skeleton h-4 w-20"></div></td>
+          <td class="px-4 py-3"><div class="skeleton h-4 w-16"></div></td>
+          <td class="px-4 py-3"><div class="skeleton h-4 w-24"></div></td>
+          <td class="px-4 py-3"><div class="skeleton h-4 w-24"></div></td>
+          <td class="px-4 py-3"><div class="skeleton h-4 w-20"></div></td>
+          <td class="px-4 py-3"><div class="skeleton h-4 w-14"></div></td>
+        `;
+        clustersTableBody.appendChild(tr);
+      }
+    }
+
+    function renderClusters() {
+      clustersCount.textContent = `${state.clusters.length} clusters`;
+      clustersTableBody.innerHTML = "";
+
+      if (!state.clusters.length) {
+        clustersTableBody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-4 py-8 text-center text-slate-500">
+              Nenhum datastore cluster encontrado no ambiente atual.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      state.clusters.forEach((cluster) => {
+        const averageUsage = cluster.datastores && cluster.datastores.length
+          ? cluster.datastores
+              .map((ds) => ds.usage_pct)
+              .filter((n) => n !== null && n !== undefined)
+              .reduce((acc, cur, _, arr) => acc + cur / arr.length, 0)
+          : null;
+
+        const tr = document.createElement("tr");
+        tr.className = "border-b border-outline";
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-medium text-primary">${cluster.name}</td>
+          <td class="px-4 py-3 capitalize">${cluster.sdrs_mode || "off"}</td>
+          <td class="px-4 py-3">${cluster.datastores ? cluster.datastores.length : 0}</td>
+          <td class="px-4 py-3">${formatNumber(cluster.total_capacity_gb)}</td>
+          <td class="px-4 py-3">${formatNumber(cluster.free_space_gb)}</td>
+          <td class="px-4 py-3">${formatNumber(averageUsage, "%")}</td>
+          <td class="px-4 py-3">${formatNumber(cluster.pending_recommendations)}</td>
+        `;
+        clustersTableBody.appendChild(tr);
+      });
+    }
+
+    function renderRecommendationsSkeleton(rows = 6) {
+      recsGridBody.innerHTML = "";
+      for (let i = 0; i < rows; i += 1) {
+        const row = document.createElement("div");
+        row.className = "grid grid-cols-12 gap-3 rounded-xl border border-outline bg-white px-4 py-4";
+        row.innerHTML = `
+          <div class="col-span-3 space-y-2"><div class="skeleton h-4 w-28"></div><div class="skeleton h-3 w-20"></div></div>
+          <div class="col-span-3 space-y-2"><div class="skeleton h-4 w-32"></div><div class="skeleton h-3 w-36"></div></div>
+          <div class="col-span-2"><div class="skeleton h-4 w-20"></div></div>
+          <div class="col-span-2"><div class="skeleton h-4 w-16"></div></div>
+          <div class="col-span-2 flex justify-end gap-2"><div class="skeleton h-8 w-20"></div><div class="skeleton h-8 w-20"></div></div>
+        `;
+        recsGridBody.appendChild(row);
+      }
+    }
+
+    function renderRecommendationEmptyState() {
+      recsGridBody.innerHTML = `
+        <div class="rounded-xl border border-dashed border-outline bg-white px-6 py-10 text-center text-slate-600">
+          Nenhuma recomendacao pendente para este cluster. Quando o SDRS gerar novas sugestoes, elas aparecerao aqui.
+        </div>
+      `;
+    }
+
+    function renderRecommendations() {
+      recsGridBody.innerHTML = "";
+
+      if (!state.recommendations.length) {
+        renderRecommendationEmptyState();
+        dashboardRecPreview.innerHTML = "Nenhuma recomendacao pendente no cluster selecionado.";
+        return;
+      }
+
+      state.recommendations.forEach((rec) => {
+        const row = document.createElement("div");
+        row.className = "grid grid-cols-12 gap-3 rounded-xl border border-outline bg-white px-4 py-4";
+        row.innerHTML = `
+          <div class="col-span-3">
+            <p class="font-medium text-primary">${rec.vm_name || "VM nao informada"}</p>
+            <p class="text-xs text-slate-500">Key: ${rec.key}</p>
+          </div>
+
+          <div class="col-span-3">
+            <p class="text-sm">${rec.source_datastore || "-"} &rarr; ${rec.target_datastore || "-"}</p>
+            <p class="text-xs text-slate-500">${formatNumber(rec.migration_size_gb, " GB")}</p>
+          </div>
+
+          <div class="col-span-2">
+            <p class="text-sm">${rec.reason || rec.reason_type || "-"}</p>
+          </div>
+
+          <div class="col-span-2">
+            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${badgeClass(rec.priority)}">${rec.priority || "media"}</span>
+          </div>
+
+          <div class="col-span-2 flex justify-end items-center gap-2">
+            <button data-action="apply" data-key="${rec.key}" class="rec-action rounded-lg bg-surface-tint px-3 py-2 text-xs font-medium text-white hover:opacity-95">Aprovar</button>
+            <button data-action="ignore" data-key="${rec.key}" class="rec-action rounded-lg border border-outline px-3 py-2 text-xs font-medium text-slate-700 hover:text-error">Ignorar</button>
+          </div>
+        `;
+        recsGridBody.appendChild(row);
+      });
+
+      dashboardRecPreview.innerHTML = `
+        <p><strong>${state.recommendations.length}</strong> recomendacao(oes) pendentes no cluster selecionado.</p>
+      `;
+
+      document.querySelectorAll(".rec-action").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const key = button.getAttribute("data-key");
+          const action = button.getAttribute("data-action");
+          await executeRecommendationAction(key, action);
+        });
+      });
+    }
+
+    function syncClusterSelect() {
+      clusterSelect.innerHTML = "";
+
+      if (!state.clusters.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Sem clusters";
+        clusterSelect.appendChild(option);
+        clusterSelect.disabled = true;
+        return;
+      }
+
+      clusterSelect.disabled = false;
+      state.clusters.forEach((cluster) => {
+        const option = document.createElement("option");
+        option.value = cluster.id;
+        option.textContent = cluster.name;
+        if (cluster.id === state.selectedClusterId) option.selected = true;
+        clusterSelect.appendChild(option);
+      });
+    }
+
+    async function loadHealth() {
+      try {
+        state.health = await apiFetch("/health");
+        state.healthFetchedAt = Date.now();
+      } catch (error) {
+        state.health = { status: "erro", vcenter_connected: false, pending_count: 0 };
+        state.healthFetchedAt = Date.now();
+      }
+      renderHealthCards();
+    }
+
+    async function loadClusters(force = false) {
+      if (state.loadingClusters && !force) return;
+
+      state.loadingClusters = true;
+      renderClusterSkeleton();
+
+      try {
+        const clusters = await apiFetch("/clusters");
+        state.clusters = Array.isArray(clusters) ? clusters : [];
+
+        if (!state.selectedClusterId && state.clusters.length > 0) {
+          state.selectedClusterId = state.clusters[0].id;
+        }
+      } catch (error) {
+        state.clusters = [];
+        clustersTableBody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-4 py-8 text-center text-error">Falha ao carregar clusters: ${error.message}</td>
+          </tr>
+        `;
+      } finally {
+        state.loadingClusters = false;
+      }
+
+      renderClusters();
+      syncClusterSelect();
+    }
+
+    async function loadRecommendations(force = false) {
+      if (!state.selectedClusterId) {
+        renderRecommendationEmptyState();
+        return;
+      }
+
+      if (state.loadingRecommendations && !force) return;
+
+      state.loadingRecommendations = true;
+      renderRecommendationsSkeleton();
+
+      try {
+        const recs = await apiFetch(`/clusters/${encodeURIComponent(state.selectedClusterId)}/recommendations`);
+        state.recommendations = Array.isArray(recs) ? recs : [];
+      } catch (error) {
+        state.recommendations = [];
+        recsGridBody.innerHTML = `
+          <div class="rounded-xl border border-error/20 bg-red-50 px-6 py-10 text-center text-error">
+            Falha ao carregar recomendacoes: ${error.message}
+          </div>
+        `;
+      } finally {
+        state.loadingRecommendations = false;
+      }
+
+      renderRecommendations();
+    }
+
+    async function executeRecommendationAction(key, action) {
+      try {
+        if (action === "apply") {
+          await apiFetch(`/recommendations/${encodeURIComponent(key)}/apply`, {
+            method: "POST",
+            body: { confirmed: true, requested_by: "web-ui" }
+          });
+        } else {
+          await apiFetch(`/recommendations/${encodeURIComponent(key)}/ignore`, {
+            method: "POST",
+            body: { requested_by: "web-ui", reason: "Ignored from UI" }
+          });
+        }
+
+        await Promise.all([loadHealth(), loadClusters(true)]);
+        await loadRecommendations(true);
+      } catch (error) {
+        window.alert(`Erro na acao: ${error.message}`);
+      }
+    }
+
+    function openApproveAllModal() {
+      if (!state.recommendations.length) {
+        window.alert("Nao ha recomendacoes pendentes para aprovar.");
+        return;
+      }
+      approveAllModal.classList.remove("hidden");
+    }
+
+    function closeApproveAllModal() {
+      approveAllModal.classList.add("hidden");
+    }
+
+    async function approveAllRecommendations() {
+      closeApproveAllModal();
+      approveAllBtn.disabled = true;
+      approveAllBtn.classList.add("opacity-60");
+
+      try {
+        for (const rec of state.recommendations) {
+          await apiFetch(`/recommendations/${encodeURIComponent(rec.key)}/apply`, {
+            method: "POST",
+            body: { confirmed: true, requested_by: "web-ui" }
+          });
+        }
+
+        await Promise.all([loadHealth(), loadClusters(true)]);
+        await loadRecommendations(true);
+      } catch (error) {
+        window.alert(`Falha ao aprovar todas: ${error.message}`);
+      } finally {
+        approveAllBtn.disabled = false;
+        approveAllBtn.classList.remove("opacity-60");
+      }
+    }
+
+    document.getElementById("refresh-all-btn").addEventListener("click", async () => {
+      await loadHealth();
+      await loadClusters(true);
+      if (state.currentView === "recomendacoes") {
+        await loadRecommendations(true);
+      }
+    });
+
+    document.getElementById("reload-recs-btn").addEventListener("click", () => {
+      loadRecommendations(true);
+    });
+
+    clusterSelect.addEventListener("change", () => {
+      state.selectedClusterId = clusterSelect.value;
+      loadRecommendations(true);
+    });
+
+    approveAllBtn.addEventListener("click", openApproveAllModal);
+    document.getElementById("modal-cancel").addEventListener("click", closeApproveAllModal);
+    document.getElementById("modal-confirm").addEventListener("click", approveAllRecommendations);
+
+    approveAllModal.addEventListener("click", (event) => {
+      if (event.target === approveAllModal) {
+        closeApproveAllModal();
+      }
+    });
+
+    window.addEventListener("hashchange", onHashChange);
+
+    async function bootstrap() {
+      if (!window.location.hash) {
+        window.location.hash = "#dashboard";
+      }
+
+      await loadHealth();
+      await loadClusters();
+      onHashChange();
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
+
